@@ -1,4 +1,9 @@
 {
+  "ar": {
+    "prefs.history_align_left": "محاذاة إلى اليسار",
+    "prefs.history_align_center": "توسيط",
+    "prefs.history_align_right": "محاذاة إلى اليمين"
+  },
   "cs": {
     "prefs.history_align_left": "Zarovnat vlevo",
     "prefs.history_align_center": "Zarovnat na střed",
@@ -28,6 +33,11 @@
     "prefs.history_align_left": "Aligner à gauche",
     "prefs.history_align_center": "Centrer",
     "prefs.history_align_right": "Aligner à droite"
+  },
+  "he": {
+    "prefs.history_align_left": "יישור לשמאל",
+    "prefs.history_align_center": "מרכוז",
+    "prefs.history_align_right": "יישור לימין"
   },
   "it": {
     "prefs.history_align_left": "Allinea a sinistra",
@@ -83,6 +93,11 @@
     "prefs.history_align_left": "Вирівняти ліворуч",
     "prefs.history_align_center": "Вирівняти по центру",
     "prefs.history_align_right": "Вирівняти праворуч"
+  },
+  "vi": {
+    "prefs.history_align_left": "Căn trái",
+    "prefs.history_align_center": "Căn giữa",
+    "prefs.history_align_right": "Căn phải"
   },
   "zh": {
     "prefs.history_align_left": "左对齐",

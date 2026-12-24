@@ -514,12 +514,14 @@ mod tests {
             h.app.panel_content_action(&history, &ControlId::new(format!("align-{}", align.key())).unwrap()).unwrap();
             h.frames(6);
             assert_eq!(h.app.preferences.history_align, align);
-            h.step(&json!({"click": {"handle": "timeline:Receiver"}})).unwrap();
-            h.step(&json!({"key": "F2"})).unwrap();
-            h.frames(2);
+            // A slower second click edits the name in its row.
+            for _ in 0..2 {
+                h.step(&json!({"click": {"handle": "timeline:Receiver"}})).unwrap();
+                h.frames(30);
+            }
             assert!(crate::scenario::handle_at("history-rename:Receiver").is_some(), "the name is edited in its row: {align:?}");
             h.step(&json!({"key": "Escape"})).unwrap();
-            h.frames(2);
+            h.frames(30);
         }
         h.app.run("view.history_layout", json!({"dock":"bottom"})).unwrap();
         h.frames(6);
