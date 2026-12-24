@@ -73,6 +73,19 @@ pub struct HistoryChip<'a> {
     pub ink: Option<egui::Color32>,
 }
 
+/// How far a named row's icon and name move right from their place at the left, in a row `width`
+/// wide. They start `lead` points in, are `content` points wide and keep `trail` points free at the
+/// right. Centred, they sit in the middle of the row where they fit; a name too long for the row
+/// stays at the left.
+pub fn history_align_shift(align: egui::Align, width: f32, lead: f32, content: f32, trail: f32) -> f32 {
+    let free = (width - lead - content - trail).max(0.0);
+    match align {
+        egui::Align::Min => 0.0,
+        egui::Align::Center => ((width - content) / 2.0 - lead).clamp(0.0, free),
+        egui::Align::Max => free,
+    }
+}
+
 impl HistoryChip<'_> {
     /// The side of the icon in a row with names, in proportion to the transport buttons above it.
     pub fn names_icon() -> f32 {
@@ -88,6 +101,12 @@ impl HistoryChip<'_> {
 
     /// All strip variants use this painter; no connections are drawn between features.
     pub fn paint(&self, painter: &Painter, rect: Rect, style: HistoryStyle) {
+        self.paint_aligned(painter, rect, style, egui::Align::Min, 0.0);
+    }
+
+    /// [`Self::paint`] with the icon and name of a named row aligned in it. `before` is the width of
+    /// the row's fold column left of `rect`, so centred rows line up with and without one.
+    pub fn paint_aligned(&self, painter: &Painter, rect: Rect, style: HistoryStyle, align: egui::Align, before: f32) {
         let t = Tokens::get();
         let mut p = painter.clone();
         if self.dim || self.suppressed {
@@ -132,13 +151,7 @@ impl HistoryChip<'_> {
         } else {
             rect.height() - t.space_8
         };
-        let icon =
-            Rect::from_center_size(if names { pos2(rect.left() + t.space_8 + side / 2.0, rect.center().y) } else { rect.center() }, vec2(side, side));
-        match self.ink {
-            Some(ink) => icons::paint_ink(&p, icon, self.icon, ink),
-            None => icons::paint_accented(&p, icon, self.icon, self.icon_accent, 1.0),
-        }
-        if names {
+        let name = names.then(|| {
             let ink = if self.selected {
                 self.accent.ink
             } else if self.reference {
@@ -147,11 +160,23 @@ impl HistoryChip<'_> {
                 t.text
             };
             let font = if self.selected { crate::type_face::semibold(t.font_button) } else { egui::FontId::proportional(t.font_button) };
-            let text_rect = Rect::from_min_max(
-                pos2(Self::name_left(rect), rect.top()),
-                pos2(rect.right() - if self.error || self.warning { t.space_16 } else { t.space_8 }, rect.bottom()),
-            );
-            let galley = p.layout_no_wrap(self.name.to_owned(), font, ink);
+            (p.layout_no_wrap(self.name.to_owned(), font, ink), ink)
+        });
+        let trail = if self.error || self.warning { t.space_16 } else { t.space_8 };
+        let shift = name.as_ref().map_or(0.0, |(galley, _)| {
+            let content = Self::name_left(rect) - rect.left() - t.space_8 + galley.size().x;
+            history_align_shift(align, before + rect.width(), before + t.space_8, content, trail)
+        });
+        let icon = Rect::from_center_size(
+            if names { pos2(rect.left() + t.space_8 + shift + side / 2.0, rect.center().y) } else { rect.center() },
+            vec2(side, side),
+        );
+        match self.ink {
+            Some(ink) => icons::paint_ink(&p, icon, self.icon, ink),
+            None => icons::paint_accented(&p, icon, self.icon, self.icon_accent, 1.0),
+        }
+        if let Some((galley, ink)) = name {
+            let text_rect = Rect::from_min_max(pos2(Self::name_left(rect) + shift, rect.top()), pos2(rect.right() - trail, rect.bottom()));
             p.with_clip_rect(text_rect.intersect(p.clip_rect())).galley(pos2(text_rect.left(), rect.center().y - galley.size().y / 2.0), galley, ink);
         }
         if self.suppressed {
@@ -351,6 +376,63 @@ mod tests {
             }
         }
         solidcraft_theme::set_dark(previous);
+    }
+
+    #[test]
+    fn named_rows_align_their_icon_and_name_left_centre_or_right() {
+        use egui::Align::{Center, Max, Min};
+        // 158 wide, 8 before the icon, 60 of icon and name, 8 free at the right.
+        assert_eq!([Min, Center, Max].map(|align| history_align_shift(align, 158.0, 8.0, 60.0, 8.0)), [0.0, 41.0, 82.0]);
+        // A name longer than the row starts at the left in every alignment.
+        assert_eq!([Min, Center, Max].map(|align| history_align_shift(align, 158.0, 8.0, 200.0, 8.0)), [0.0; 3]);
+        // Centred next to a wide lead or a status mark, the row still keeps clear of both.
+        assert_eq!(history_align_shift(Center, 100.0, 40.0, 50.0, 8.0), 0.0);
+        assert_eq!(history_align_shift(Center, 100.0, 8.0, 74.0, 16.0), 2.0);
+
+        let t = Tokens::get();
+        let rect = Rect::from_min_size(pos2(20.0, 20.0), vec2(200.0, HistoryStyle::Names.height()));
+        let ends = |align, before: f32| {
+            let ctx = crate::test_support::context();
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                HistoryChip {
+                    icon: "box",
+                    name: "Box",
+                    icon_accent: None,
+                    selected: false,
+                    hovered: false,
+                    dim: false,
+                    suppressed: false,
+                    error: false,
+                    warning: false,
+                    reference: false,
+                    accent: TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Main),
+                    ink: None,
+                }
+                .paint_aligned(
+                    ui.painter(),
+                    Rect::from_min_max(rect.min + vec2(before, 0.0), rect.max),
+                    HistoryStyle::Names,
+                    align,
+                    before,
+                )
+            });
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(text) => {
+                        Some((text.pos.x - t.space_6 - HistoryChip::names_icon() - rect.left(), rect.right() - text.pos.x - text.galley.size().x))
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert!((ends(Min, 0.0).0 - t.space_8).abs() < 0.1);
+        assert!((ends(Max, 0.0).1 - t.space_8).abs() < 0.1);
+        for before in [0.0, 16.0] {
+            let (left, right) = ends(Center, before);
+            assert!((left - right).abs() < 0.1, "{left} at the left and {right} at the right");
+        }
     }
 
     #[test]

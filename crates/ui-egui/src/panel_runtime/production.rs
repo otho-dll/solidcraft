@@ -321,6 +321,15 @@ impl Product {
                     disabled_reason: None,
                     pressed: Some(app.preferences.history_sketch_contents),
                 }))
+                .chain(crate::prefs::HistoryAlign::ALL.into_iter().filter(|_| self == Self::History && crate::timeline::history_is_list(app)).map(
+                    |align| RuntimeAction {
+                        id: ControlId(format!("{ALIGN_PREFIX}{}", align.key())),
+                        label: app.tr_by_id(align.label_id()).into(),
+                        enabled: true,
+                        disabled_reason: None,
+                        pressed: Some(app.preferences.history_align == align),
+                    },
+                ))
                 // The view buttons and the 2D options work in the bottom row only: History at a side, floating or in its own window offers none.
                 .chain(
                     self.header_actions()
@@ -760,6 +769,8 @@ pub(crate) fn drain_production_actions(app: &mut crate::SolveApp) -> PanelResult
                 if action.action.0 == SKETCH_CONTENTS {
                     let on = !app.preferences.history_sketch_contents;
                     crate::prefs::set(app, &json!({ "history_sketch_contents": on })).map_err(|reason| error(Rule::Availability, reason))?;
+                } else if let Some(align) = action.action.0.strip_prefix(ALIGN_PREFIX) {
+                    crate::prefs::set(app, &json!({ "history_align": align })).map_err(|reason| error(Rule::Availability, reason))?;
                 } else if [TIMELINE_EXPAND, TIMELINE_COLLAPSE].contains(&action.action.0.as_str()) {
                     set_timeline_tall(app, action.action.0 == TIMELINE_EXPAND)?;
                 } else if let Some(control) = crate::ui_kit::HistoryTransport::WITH_PLAY.into_iter().find(|control| control.id() == action.action.0) {
@@ -1394,6 +1405,8 @@ pub(crate) const TIMELINE_SETTINGS: &str = "settings";
 pub(crate) const SKETCH_CONTENTS: &str = "sketch-contents";
 /// The Assistant's ⋯ menu row that deletes the notes the design keeps (#33142).
 pub(crate) const DELETE_NOTES: &str = "delete-notes";
+/// The side History's ⋯ menu rows that align its rows: this, then a `HistoryAlign::key`.
+pub(crate) const ALIGN_PREFIX: &str = "align-";
 
 /// The height of a one-row strip docked along the bottom (the History, the Render shots): the
 /// strip's 28-point chip with a six-point inset on each side, and the shared content slot's own

@@ -1,0 +1,97 @@
+{
+  "cs": {
+    "prefs.history_align_left": "Zarovnat vlevo",
+    "prefs.history_align_center": "Zarovnat na střed",
+    "prefs.history_align_right": "Zarovnat vpravo"
+  },
+  "da": {
+    "prefs.history_align_left": "Venstrejuster",
+    "prefs.history_align_center": "Centrer",
+    "prefs.history_align_right": "Højrejuster"
+  },
+  "de": {
+    "prefs.history_align_left": "Linksbündig",
+    "prefs.history_align_center": "Zentriert",
+    "prefs.history_align_right": "Rechtsbündig"
+  },
+  "en": {
+    "prefs.history_align_left": "Align left",
+    "prefs.history_align_center": "Align center",
+    "prefs.history_align_right": "Align right"
+  },
+  "es": {
+    "prefs.history_align_left": "Alinear a la izquierda",
+    "prefs.history_align_center": "Centrar",
+    "prefs.history_align_right": "Alinear a la derecha"
+  },
+  "fr": {
+    "prefs.history_align_left": "Aligner à gauche",
+    "prefs.history_align_center": "Centrer",
+    "prefs.history_align_right": "Aligner à droite"
+  },
+  "it": {
+    "prefs.history_align_left": "Allinea a sinistra",
+    "prefs.history_align_center": "Centra",
+    "prefs.history_align_right": "Allinea a destra"
+  },
+  "ja": {
+    "prefs.history_align_left": "左揃え",
+    "prefs.history_align_center": "中央揃え",
+    "prefs.history_align_right": "右揃え"
+  },
+  "ko": {
+    "prefs.history_align_left": "왼쪽 맞춤",
+    "prefs.history_align_center": "가운데 맞춤",
+    "prefs.history_align_right": "오른쪽 맞춤"
+  },
+  "nb": {
+    "prefs.history_align_left": "Venstrejuster",
+    "prefs.history_align_center": "Midtstill",
+    "prefs.history_align_right": "Høyrejuster"
+  },
+  "nl": {
+    "prefs.history_align_left": "Links uitlijnen",
+    "prefs.history_align_center": "Centreren",
+    "prefs.history_align_right": "Rechts uitlijnen"
+  },
+  "pl": {
+    "prefs.history_align_left": "Wyrównaj do lewej",
+    "prefs.history_align_center": "Wyśrodkuj",
+    "prefs.history_align_right": "Wyrównaj do prawej"
+  },
+  "pt-BR": {
+    "prefs.history_align_left": "Alinhar à esquerda",
+    "prefs.history_align_center": "Centralizar",
+    "prefs.history_align_right": "Alinhar à direita"
+  },
+  "ru": {
+    "prefs.history_align_left": "По левому краю",
+    "prefs.history_align_center": "По центру",
+    "prefs.history_align_right": "По правому краю"
+  },
+  "sv": {
+    "prefs.history_align_left": "Vänsterjustera",
+    "prefs.history_align_center": "Centrera",
+    "prefs.history_align_right": "Högerjustera"
+  },
+  "tr": {
+    "prefs.history_align_left": "Sola hizala",
+    "prefs.history_align_center": "Ortala",
+    "prefs.history_align_right": "Sağa hizala"
+  },
+  "uk": {
+    "prefs.history_align_left": "Вирівняти ліворуч",
+    "prefs.history_align_center": "Вирівняти по центру",
+    "prefs.history_align_right": "Вирівняти праворуч"
+  },
+  "zh": {
+    "prefs.history_align_left": "左对齐",
+    "prefs.history_align_center": "居中对齐",
+    "prefs.history_align_right": "右对齐"
+  },
+  "zh-TW": {
+    "prefs.history_align_left": "靠左對齊",
+    "prefs.history_align_center": "置中對齊",
+    "prefs.history_align_right": "靠右對齊"
+  }
+}

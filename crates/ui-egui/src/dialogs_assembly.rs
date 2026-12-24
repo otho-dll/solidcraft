@@ -5264,7 +5264,17 @@ pub(crate) fn timeline_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, ids: Op
         } else if response.hovered() {
             ui.painter().rect_filled(rect, t.radius_sm.saturating_sub(1), t.hover);
         }
-        let icon = egui::Rect::from_min_size(egui::pos2(rect.left() + 4.0, rect.top() + 4.0), vec2(22.0, 22.0));
+        let ink = if suppressed { t.text_dim } else { t.text };
+        let galley = ui.painter().layout_no_wrap(name.clone(), egui::FontId::proportional(t.font_body), ink);
+        // The icon and name sit where the History's rows have theirs, clear of a status mark.
+        let shift = crate::ui_kit::history_align_shift(
+            app.preferences.history_align.align(),
+            rect.width(),
+            4.0,
+            29.0 + galley.size().x,
+            if joint_status(app, id, suppressed).is_some() { t.space_16 } else { t.space_8 },
+        );
+        let icon = egui::Rect::from_min_size(egui::pos2(rect.left() + 4.0 + shift, rect.top() + 4.0), vec2(22.0, 22.0));
         crate::icons::paint_icon(ui.painter(), icon, "joint", f32::from((if suppressed { t.border } else { t.icon }).a()) / 255.0);
         if suppressed {
             ui.painter().line_segment([icon.left_bottom(), icon.right_top()], Stroke::new(1.5, t.text_dim));
@@ -5272,13 +5282,7 @@ pub(crate) fn timeline_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, ids: Op
         if let Some(status) = joint_status(app, id, suppressed) {
             paint_joint_status(ui.painter(), rect, status, true, &format!("timeline-joint:{name}"));
         }
-        ui.painter().text(
-            egui::pos2(icon.right() + 7.0, rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            &name,
-            egui::FontId::proportional(solidcraft_theme::Tokens::get().font_body),
-            if suppressed { t.text_dim } else { t.text },
-        );
+        ui.painter().galley(egui::pos2(icon.right() + 7.0, rect.center().y - galley.size().y / 2.0), galley, ink);
         let kind_tip = format!("{kind:?} joint");
         let response = match joint_status_tip(app, id, &name, &kind_tip, JOINT_HINT) {
             Some(tip) => response.backing_on_hover_status(&tip),

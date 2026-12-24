@@ -96,11 +96,16 @@ pub(crate) fn adopt(app: &mut SolveApp, what: &RenameWhat, row: egui::Id) {
     }
 }
 
+/// Whether the name of `row` is being edited in it.
+pub(crate) fn editing(app: &SolveApp, row: egui::Id) -> bool {
+    app.menu.rename.as_ref().is_some_and(|rename| rename.inline && rename.inline_id == Some(row))
+}
+
 /// The name of the row `row` edited over `label` (where the name is drawn), when that is the
 /// rename under way: Enter or leaving the box keeps the name, Escape cancels. `handle` names the
 /// editor for automation. Returns the editor's rectangle while it is shown.
 pub(crate) fn editor(app: &mut SolveApp, ui: &mut egui::Ui, row: egui::Id, label: Rect, handle: &str) -> Option<Rect> {
-    if !app.menu.rename.as_ref().is_some_and(|rename| rename.inline && rename.inline_id == Some(row)) {
+    if !editing(app, row) {
         return None;
     }
     let mut rename = app.menu.rename.take()?;

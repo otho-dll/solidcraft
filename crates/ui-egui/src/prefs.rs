@@ -943,6 +943,47 @@ pub enum HistorySketches {
     UnderFeature,
 }
 
+/// Where the icon and name of a row sit in the History at a side: the History's ⋯ menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryAlign {
+    /// At the left, as before. Also what a value this version doesn't know reads as (`lenient`).
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+impl HistoryAlign {
+    pub const ALL: [Self; 3] = [Self::Left, Self::Center, Self::Right];
+
+    /// Its stored value, which also names its row in the History's ⋯ menu.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+        }
+    }
+
+    /// Its name in the History's ⋯ menu (a message id).
+    pub fn label_id(self) -> &'static str {
+        match self {
+            Self::Left => "prefs.history_align_left",
+            Self::Center => "prefs.history_align_center",
+            Self::Right => "prefs.history_align_right",
+        }
+    }
+
+    pub fn align(self) -> egui::Align {
+        match self {
+            Self::Left => egui::Align::Min,
+            Self::Center => egui::Align::Center,
+            Self::Right => egui::Align::Max,
+        }
+    }
+}
+
 /// How unsuppressing an upstream feature in the 2D Timeline affects downstream dependents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -9042,6 +9083,7 @@ mod tests {
             ("ribbon_small_icons", json!(true), PAGE_LAYOUT),
             ("ribbon_help", json!(false), PAGE_LAYOUT),
             ("history_sketches", json!("under_feature"), PAGE_LAYOUT),
+            ("history_align", json!("center"), PAGE_LAYOUT),
             ("history_play_button", json!(false), PAGE_LAYOUT),
             ("history_folder_kind_icon", json!(true), PAGE_LAYOUT),
             ("history_last_stops_at_component", json!(true), PAGE_LAYOUT),

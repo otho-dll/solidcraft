@@ -498,6 +498,36 @@ mod tests {
         assert!(crate::scenario::handle_at("timeline-sketch-fold:Receiver").is_none());
     }
 
+    /// The History list's ⋯ menu aligns its rows left (the default), centred or right: one of the
+    /// three is on at a time, and a row still selects and renames where it is drawn. The History
+    /// along the bottom does not offer it.
+    #[test]
+    fn the_history_menu_aligns_its_rows() {
+        use crate::prefs::HistoryAlign;
+        use solidcraft_engine::panels::{ControlId, InstanceId};
+        let (mut h, _, _, _, _) = harness();
+        h.app.run("view.history_layout", json!({"dock":"left"})).unwrap();
+        h.frames(6);
+        assert_eq!(h.app.preferences.history_align, HistoryAlign::Left, "rows start at the left, as before");
+        let history = InstanceId::new("history").unwrap();
+        for align in [HistoryAlign::Center, HistoryAlign::Right, HistoryAlign::Left] {
+            h.app.panel_content_action(&history, &ControlId::new(format!("align-{}", align.key())).unwrap()).unwrap();
+            h.frames(6);
+            assert_eq!(h.app.preferences.history_align, align);
+            h.step(&json!({"click": {"handle": "timeline:Receiver"}})).unwrap();
+            h.step(&json!({"key": "F2"})).unwrap();
+            h.frames(2);
+            assert!(crate::scenario::handle_at("history-rename:Receiver").is_some(), "the name is edited in its row: {align:?}");
+            h.step(&json!({"key": "Escape"})).unwrap();
+            h.frames(2);
+        }
+        h.app.run("view.history_layout", json!({"dock":"bottom"})).unwrap();
+        h.frames(6);
+        let _ = h.app.panel_content_action(&history, &ControlId::new("align-center").unwrap());
+        h.frames(2);
+        assert_eq!(h.app.preferences.history_align, HistoryAlign::Left, "the bottom History has no rows to align");
+    }
+
     #[test]
     fn projection_rows_do_not_change_the_constraint_command_policy() {
         let (mut h, sketch, _, edge, _) = harness();

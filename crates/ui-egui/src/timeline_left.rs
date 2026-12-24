@@ -662,6 +662,7 @@ fn timeline_group_name(
     group: &solidcraft_engine::doc::TimelineGroup,
     rect: Rect,
     offset: f32,
+    shift: f32,
     names: bool,
     faint: bool,
     t: &Tokens,
@@ -669,7 +670,7 @@ fn timeline_group_name(
     // The folder's name is edited in its row as a browser row's is, however the rename began.
     let row = folder_row_id(group.id);
     crate::row_rename::adopt(app, &crate::context_menu::RenameWhat::TimelineGroup(group.id), row);
-    let label_left = rect.left() + 42.0 + offset;
+    let label_left = rect.left() + FOLDER_LABEL + offset;
     let label = Rect::from_min_max(pos2(label_left, rect.top() + 1.0), pos2(rect.right() - 3.0, rect.bottom() - 1.0));
     if crate::row_rename::editor(app, ui, row, label, &format!("timeline-folder-rename:{}", group.name)).is_some() {
         return true;
@@ -678,7 +679,7 @@ fn timeline_group_name(
         // Right-to-left folder names are painted in their visual order, as main paints them.
         let display_name = solidcraft_ui_text::bidi::visual(&group.name);
         ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).text(
-            pos2(label_left, rect.center().y),
+            pos2(label_left + shift, rect.center().y),
             egui::Align2::LEFT_CENTER,
             &display_name,
             egui::FontId::proportional(t.font_button),
@@ -686,6 +687,11 @@ fn timeline_group_name(
         );
     }
     false
+}
+
+/// The History row of feature `id`, for renaming it in place (`row_rename`).
+fn feature_row_id(id: u64) -> egui::Id {
+    egui::Id::unique(("history_feature_row", id))
 }
 
 /// The History folder row `group`, for renaming it in place (`row_rename`).
@@ -729,7 +735,11 @@ fn vertical_group_row(
             if selected { solidcraft_theme::TabAccent::current(ui.ctx()).soft } else { t.hover },
         );
     }
-    let offset = if names { depth as f32 * 14.0 } else { 0.0 };
+    let depth_inset = if names { depth as f32 * 14.0 } else { 0.0 };
+    // Aligned right, a nested row steps in from the right edge and the fold arrows stay at the left.
+    let align =
+        if names && !crate::row_rename::editing(app, folder_row_id(group.id)) { app.preferences.history_align.align() } else { egui::Align::Min };
+    let (offset, trail) = if align == egui::Align::Max { (0.0, depth_inset) } else { (depth_inset, 0.0) };
     let centre = pos2(rect.left() + 9.0 + offset, rect.center().y);
     crate::ui_kit::disclosure(ui.painter(), centre, open, t.text_dim);
     // A folder whose features are all suppressed looks like a suppressed feature.
@@ -740,13 +750,6 @@ fn vertical_group_row(
     if suppressed {
         painter.multiply_opacity(0.42);
     }
-    let icon =
-        Rect::from_center_size(pos2(rect.left() + 27.5 + offset, rect.center().y), egui::Vec2::splat(crate::ui_kit::HistoryChip::names_icon()));
-    let kind = crate::timeline::folder_kind_icon(app, group.id).unwrap_or("feature_group");
-    icons::paint_icon(&painter, icon, kind, f32::from(t.icon.a()) / 255.0);
-    if suppressed {
-        painter.line_segment([icon.left_bottom(), icon.right_top()], Stroke::new(1.5, t.text_dim));
-    }
     // Folded, it carries the worst mark of its features, as a feature chip marks its own (#8592).
     let (status, tip) = if open {
         (None, None)
@@ -755,6 +758,22 @@ fn vertical_group_row(
         let joints = crate::timeline_folders::joints_within(&app.session.doc, group.id);
         crate::dialogs_assembly::worse_status(crate::timeline::worst_status(app, contents), crate::dialogs_assembly::worst_joint_status(app, &joints))
     };
+    let icon_side = crate::ui_kit::HistoryChip::names_icon();
+    let shift = if align == egui::Align::Min {
+        0.0
+    } else {
+        let name = solidcraft_ui_text::bidi::visual(&group.name).to_string();
+        let text = ui.painter().layout_no_wrap(name, egui::FontId::proportional(t.font_button), t.text).size().x;
+        let lead = FOLDER_ICON - icon_side / 2.0;
+        let mark = if status.is_some() { t.space_16 } else { t.space_8 };
+        crate::ui_kit::history_align_shift(align, rect.width() - offset, lead, FOLDER_LABEL - lead + text, mark.max(t.space_8 + trail))
+    };
+    let icon = Rect::from_center_size(pos2(rect.left() + FOLDER_ICON + offset + shift, rect.center().y), egui::Vec2::splat(icon_side));
+    let kind = crate::timeline::folder_kind_icon(app, group.id).unwrap_or("feature_group");
+    icons::paint_icon(&painter, icon, kind, f32::from(t.icon.a()) / 255.0);
+    if suppressed {
+        painter.line_segment([icon.left_bottom(), icon.right_top()], Stroke::new(1.5, t.text_dim));
+    }
     if let Some(status) = status {
         let side = if names { t.space_12 } else { t.space_10 };
         let at =
@@ -767,7 +786,7 @@ fn vertical_group_row(
         Some(tip) => response.backing_on_hover_status(&tip),
         None => response,
     };
-    let renaming = timeline_group_name(app, ui, group, rect, offset, names, suppressed, &t);
+    let renaming = timeline_group_name(app, ui, group, rect, offset, shift, names, suppressed, &t);
     crate::scenario::publish_handle(&format!("timeline-folder:{}", group.name), rect.center());
     let fold_rect = Rect::from_min_max(pos2(rect.left() + offset, rect.top()), pos2(rect.left() + offset + 18.0, rect.bottom()));
     crate::scenario::publish_handle(&format!("timeline-folder-fold:{}", group.name), fold_rect.center());
@@ -823,12 +842,21 @@ fn folder_joint_rows(
         ui.scope_builder(egui::UiBuilder::new().id_salt(("folder_joints", group.id)), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.horizontal(|ui| {
-                ui.add_space((group_depth(groups, group.id) + 1) as f32 * FOLDER_INDENT);
+                let indent = (group_depth(groups, group.id) + 1) as f32 * FOLDER_INDENT;
+                if app.preferences.history_align == crate::prefs::HistoryAlign::Right {
+                    ui.set_max_width((ui.available_width() - indent).max(0.0));
+                } else {
+                    ui.add_space(indent);
+                }
                 ui.vertical(|ui| crate::dialogs_assembly::timeline_joint_rows(app, ui, Some(&group.joints)));
             });
         });
     }
 }
+
+/// The centre of a folder row's icon and the start of its name, from the row's left edge.
+const FOLDER_ICON: f32 = 27.5;
+const FOLDER_LABEL: f32 = 42.0;
 
 /// The fold-arrow column of a history row. With sketches listed under their features every row
 /// keeps it, so the icons of rows with and without a fold line up.
@@ -1127,7 +1155,10 @@ fn feature_row(app: &mut SolveApp, ui: &mut egui::Ui, rows: &mut Rows, index: us
             }
         }
     }
-    let fold_rect = Rect::from_min_size(rect.left_top() + vec2(indent, 0.0), vec2(FOLD_COLUMN, rect.height()));
+    // Aligned right, a nested row steps in from the right edge and the fold arrows stay at the left.
+    let align = if names && !crate::row_rename::editing(app, feature_row_id(id)) { app.preferences.history_align.align() } else { egui::Align::Min };
+    let fold_indent = if align == egui::Align::Max { 0.0 } else { indent };
+    let fold_rect = Rect::from_min_size(rect.left_top() + vec2(fold_indent, 0.0), vec2(FOLD_COLUMN, rect.height()));
     if fold.is_some() {
         let handle = if listed.is_some() { "timeline-sketches-fold" } else { "timeline-sketch-fold" };
         crate::scenario::publish_handle(&format!("{handle}:{name}"), fold_rect.center());
@@ -1145,7 +1176,7 @@ fn feature_row(app: &mut SolveApp, ui: &mut egui::Ui, rows: &mut Rows, index: us
         let sense = if reference { Sense::click() } else { Sense::click_and_drag() };
         let mut response = ui.interact(frame, row_id, sense);
         response.set_intrinsic_size(size);
-        let places = RowPlaces { rect, fold_rect, indent };
+        let places = RowPlaces { rect, fold_rect, indent, align };
         feature_row_body(app, ui, rows, index, row_kind, fold.as_ref(), fold_open, places, response);
     }
     if names && has_patterns && fold_open {
@@ -1188,6 +1219,7 @@ struct RowPlaces {
     rect: Rect,
     fold_rect: Rect,
     indent: f32,
+    align: egui::Align,
 }
 
 /// The drawing and interaction of a feature row that is in view.
@@ -1202,7 +1234,7 @@ fn feature_row_body(
     places: RowPlaces,
     response: egui::Response,
 ) {
-    let RowPlaces { rect, fold_rect, indent } = places;
+    let RowPlaces { rect, fold_rect, indent, align } = places;
     #[cfg(test)]
     ROWS_DRAWN.with(|drawn| drawn.set(drawn.get() + 1));
     let t = Tokens::get();
@@ -1229,8 +1261,13 @@ fn feature_row_body(
     // Folder and sketch-pattern disclosure targets retain their original handles. Listing sketches
     // under their features keeps the fold column on every row, so the icons line up.
     let column = if rows.under_feature || fold.is_some() { FOLD_COLUMN } else { 0.0 };
-    let inset = if names { indent + column } else { 0.0 };
-    let chip = Rect::from_min_max(rect.min + vec2(inset.min(rect.width()), 0.0), rect.max);
+    let (inset, right) = match align {
+        _ if !names => (0.0, 0.0),
+        egui::Align::Max => (column, indent),
+        _ => (indent + column, 0.0),
+    };
+    let left = rect.left() + inset.min(rect.width());
+    let chip = Rect::from_min_max(pos2(left, rect.top()), pos2((rect.right() - right).max(left), rect.bottom()));
     let style = if names { crate::ui_kit::HistoryStyle::Names } else { crate::ui_kit::HistoryStyle::Icons };
     // Dragged features take the colour of their drop bar, with the sketches listed under them.
     let dragged = matches!(&rows.drag, Some(Drag::Items(items)) if items.features.contains(&id)
@@ -1252,7 +1289,7 @@ fn feature_row_body(
         ink: matches!(kind, TimelineKind::Sketch).then(|| rows.sketch_states.ink(app, id, &t)).flatten(),
         accent: crate::workspace::tab_accent(&t, if dragged { "SKETCH" } else { &app.ui.tab }),
     }
-    .paint(ui.painter(), chip, style);
+    .paint_aligned(ui.painter(), chip, style, align, column);
     if fold.is_some() {
         crate::ui_kit::disclosure(ui.painter(), fold_rect.center(), fold_open, t.text_dim);
     }
@@ -1283,7 +1320,7 @@ fn feature_row_body(
     // A slower second click on the name renames the feature in its row, as a browser row does
     // (`row_rename`); a sketch listed under its feature has its own row for that.
     let pressed = response.clicked() && !on_fold;
-    let row_id = egui::Id::unique(("history_feature_row", id));
+    let row_id = feature_row_id(id);
     let click = crate::row_rename::slow_click(ui, row_id, pressed, pressed, response.double_clicked(), names && !reference);
     if response.clicked() && on_fold {
         if let Some((key, default)) = fold {
