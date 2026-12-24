@@ -177,7 +177,8 @@ impl HistoryChip<'_> {
         }
         if let Some((galley, ink)) = name {
             let text_rect = Rect::from_min_max(pos2(Self::name_left(rect) + shift, rect.top()), pos2(rect.right() - trail, rect.bottom()));
-            p.with_clip_rect(text_rect.intersect(p.clip_rect())).galley(pos2(text_rect.left(), rect.center().y - galley.size().y / 2.0), galley, ink);
+            let at = egui::Align2::LEFT_CENTER.align_size_within_rect(galley.size(), text_rect).min;
+            p.with_clip_rect(text_rect.intersect(p.clip_rect())).galley(at, galley, ink);
         }
         if self.suppressed {
             p.line_segment([icon.left_bottom(), icon.right_top()], Stroke::new(1.5, t.text_dim));

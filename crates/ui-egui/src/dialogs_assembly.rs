@@ -5282,7 +5282,9 @@ pub(crate) fn timeline_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, ids: Op
         if let Some(status) = joint_status(app, id, suppressed) {
             paint_joint_status(ui.painter(), rect, status, true, &format!("timeline-joint:{name}"));
         }
-        ui.painter().galley(egui::pos2(icon.right() + 7.0, rect.center().y - galley.size().y / 2.0), galley, ink);
+        let label = egui::Rect::from_x_y_ranges(icon.right() + 7.0..=rect.right(), rect.y_range());
+        let at = egui::Align2::LEFT_CENTER.align_size_within_rect(galley.size(), label).min;
+        ui.painter().galley(at, galley, ink);
         let kind_tip = format!("{kind:?} joint");
         let response = match joint_status_tip(app, id, &name, &kind_tip, JOINT_HINT) {
             Some(tip) => response.backing_on_hover_status(&tip),
